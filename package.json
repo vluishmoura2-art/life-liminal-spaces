@@ -1,0 +1,64 @@
+{
+  "name": "backrooms-levels",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit",
+    "textures": "node scripts/encode-ktx2.mjs",
+    "postinstall": "node scripts/copy-basis.mjs",
+    "electron": "npm run build && electron .",
+    "build:exe": "npm run build && electron-builder --win portable --x64"
+  },
+  "dependencies": {
+    "@dimforge/rapier3d-compat": "^0.21.0",
+    "postprocessing": "^6.39.6",
+    "three": "~0.187.0"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.2",
+    "@types/three": "~0.187.0",
+    "electron": "^45.4.1",
+    "electron-builder": "^26.18.0",
+    "ktx2-encoder": "^0.6.0",
+    "sharp": "^0.35.5",
+    "typescript": "^7.0.2",
+    "vite": "^8.3.8",
+    "vite-plugin-glsl": "^1.6.3"
+  },
+  "productName": "Backrooms Found Footage",
+  "description": "Backrooms — Found Footage: jogo de terror liminal em primeira pessoa",
+  "author": "Backrooms Found Footage",
+  "main": "electron/main.cjs",
+  "build": {
+    "appId": "com.liminalspaces.backrooms",
+    "productName": "Backrooms Found Footage",
+    "directories": {
+      "output": "dist-electron"
+    },
+    "files": [
+      "dist/**/*",
+      "electron/**/*",
+      "package.json"
+    ],
+    "asar": true,
+    "compression": "normal",
+    "win": {
+      "target": [
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "signAndEditExecutable": false
+    },
+    "portable": {
+      "artifactName": "Backrooms-Found-Footage-${version}-portable.exe"
+    }
+  }
+}

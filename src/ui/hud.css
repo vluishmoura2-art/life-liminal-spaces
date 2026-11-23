@@ -1,0 +1,377 @@
+html,
+body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: #000;
+  cursor: default;
+}
+canvas {
+  display: block;
+}
+
+/* Tipografia de OSD de filmadora/VCR: monoespaçada, brilho e leve desalinhamento RGB */
+#hud {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  font-family: 'VT323', 'Lucida Console', 'Courier New', monospace;
+  color: #f2f2ee;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  text-shadow:
+    1.5px 0 rgba(255, 40, 40, 0.55),
+    -1.5px 0 rgba(40, 220, 255, 0.5),
+    0 0 6px rgba(255, 255, 255, 0.45);
+  user-select: none;
+}
+
+.osd {
+  position: absolute;
+  z-index: 2;
+  font-size: clamp(16px, 2.2vw, 30px);
+  line-height: 1.15;
+  animation: osd-jitter 0.18s steps(2) infinite;
+}
+@keyframes osd-jitter {
+  0% { transform: translate(0, 0); }
+  50% { transform: translate(0.6px, 0); }
+}
+
+.osd.tl { top: 5.5vh; left: 6vw; }
+.osd.tr { top: 5.5vh; right: 6vw; text-align: right; }
+.osd.bl { bottom: 7vh; left: 6vw; }
+.osd.br { bottom: 7vh; right: 6vw; text-align: right; }
+
+.rec-dot {
+  display: inline-block;
+  width: 0.62em;
+  height: 0.62em;
+  border-radius: 50%;
+  background: #ff2a2a;
+  box-shadow: 0 0 8px #ff2a2a;
+  margin-right: 0.35em;
+  vertical-align: 0.02em;
+  animation: rec-blink 1s steps(1) infinite;
+}
+@keyframes rec-blink {
+  50% { opacity: 0; }
+}
+
+.battery {
+  display: inline-flex;
+  gap: 3px;
+  padding: 3px;
+  border: 2px solid currentColor;
+  vertical-align: middle;
+  margin-left: 0.4em;
+}
+.battery i {
+  width: 0.5em;
+  height: 0.75em;
+  background: currentColor;
+}
+.battery i.off { background: transparent; }
+.battery.low { color: #ff5050; animation: rec-blink 0.6s steps(1) infinite; }
+
+.small { font-size: 0.7em; opacity: 0.9; }
+
+.prompt {
+  position: absolute;
+  left: 50%;
+  top: 58%;
+  transform: translateX(-50%);
+  font-size: clamp(14px, 1.6vw, 22px);
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+.prompt.show { opacity: 0.95; }
+
+.toast {
+  position: absolute;
+  left: 50%;
+  top: 30%;
+  transform: translateX(-50%);
+  font-size: clamp(16px, 2vw, 28px);
+  opacity: 0;
+  transition: opacity 0.4s;
+  white-space: nowrap;
+}
+.toast.show { opacity: 1; }
+
+#loading {
+  position: absolute;
+  left: 12vw;
+  top: 50%;
+  font-size: clamp(18px, 2.6vw, 38px);
+  animation: rec-blink 1s steps(1) infinite;
+}
+
+/* Telas cheias: boot, cartão de nível, pausa, sem sinal */
+.screen {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: flex-start;
+  padding: 0 12vw;
+  background: #000;
+  opacity: 0;
+  transition: opacity 1.2s;
+  pointer-events: none;
+}
+.screen.show { opacity: 1; pointer-events: auto; }
+.screen.overlay { background: rgba(0, 0, 0, 0.55); }
+.screen.blue { background: #1830c8; align-items: center; text-align: center; }
+
+.terminal {
+  font-size: clamp(18px, 2.6vw, 38px);
+  line-height: 1.5;
+  white-space: pre-wrap;
+  max-width: 76vw;
+}
+.terminal .cursor {
+  display: inline-block;
+  width: 0.55em;
+  height: 1em;
+  background: currentColor;
+  vertical-align: -0.12em;
+  animation: rec-blink 0.8s steps(1) infinite;
+}
+.terminal .dim { opacity: 0.7; }
+
+.boot-title { font-size: clamp(28px, 4.5vw, 68px); margin-bottom: 0.6em; }
+.boot-controls { font-size: clamp(13px, 1.4vw, 20px); opacity: 0.8; line-height: 1.7; margin-top: 2em; }
+.blink { animation: rec-blink 1.2s steps(1) infinite; }
+
+/* Vinheta vermelha suave quando ferido */
+.hurt {
+  position: absolute;
+  inset: 0;
+  box-shadow: inset 0 0 22vw rgba(120, 0, 0, 0.9);
+  opacity: 0;
+  transition: opacity 0.3s;
+}
+
+/* =========================================================== MENU PRINCIPAL */
+.menu {
+  position: absolute;
+  inset: 0;
+  display: none;
+  pointer-events: none;
+}
+.menu.show { display: block; }
+.menu-main,
+.menu-tapes {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transition: opacity 0.5s;
+  pointer-events: none;
+}
+.menu-main.show,
+.menu-tapes.show { opacity: 1; pointer-events: auto; }
+
+/* escurece a gravação atrás do texto, como a "janela" de OSD de um VCR */
+.menu-main {
+  padding: 15vh 0 0 7vw;
+  background: linear-gradient(90deg, rgba(0, 0, 0, 0.72) 0%, rgba(0, 0, 0, 0.35) 45%, rgba(0, 0, 0, 0) 70%);
+}
+.menu-tapes {
+  padding: 13vh 6vw 16vh;
+  background: rgba(0, 0, 0, 0.6);
+  overflow-y: auto;
+}
+
+/* Título: fonte de terminal, linhas de varredura "gastando" as letras, tremido ocasional */
+.menu-title {
+  display: flex;
+  flex-direction: column;
+  font-size: clamp(44px, 7.6vw, 118px);
+  line-height: 0.92;
+  letter-spacing: 0.06em;
+  font-weight: bold;
+  color: #efece2;
+  -webkit-mask-image: repeating-linear-gradient(0deg, #000 0 2px, rgba(0, 0, 0, 0.62) 2px 3px);
+  mask-image: repeating-linear-gradient(0deg, #000 0 2px, rgba(0, 0, 0, 0.62) 2px 3px);
+  text-shadow:
+    3px 0 rgba(255, 30, 30, 0.6),
+    -3px 0 rgba(30, 220, 255, 0.55),
+    0 0 18px rgba(255, 255, 255, 0.35);
+  animation: title-glitch 7s infinite;
+}
+.menu-title span:nth-child(2) { opacity: 0.93; }
+@keyframes title-glitch {
+  0%, 93%, 100% { transform: translate(0, 0) skewX(0); opacity: 1; }
+  94% { transform: translate(6px, 0) skewX(-4deg); opacity: 0.85; }
+  95% { transform: translate(-3px, 1px) skewX(2deg); }
+  96% { transform: translate(0, 0); opacity: 0.95; }
+}
+
+.menu-status {
+  margin: 2.2vh 0 6vh;
+  font-size: clamp(16px, 1.8vw, 26px);
+  letter-spacing: 0.2em;
+}
+.menu-status .dim, .dim { opacity: 0.6; }
+
+.menu-list { display: flex; flex-direction: column; gap: 1.6vh; align-items: flex-start; }
+
+.menu-btn {
+  font: inherit;
+  color: inherit;
+  text-shadow: inherit;
+  letter-spacing: 0.12em;
+  background: transparent;
+  border: none;
+  padding: 0.35em 0.7em 0.35em 0.4em;
+  cursor: pointer;
+  text-align: left;
+  opacity: 0.72;
+  transition: opacity 0.08s;
+}
+.menu-btn.big { font-size: clamp(22px, 2.9vw, 44px); }
+.menu-btn .cursor { display: inline-block; width: 1.1em; visibility: hidden; }
+/* Barra de seleção invertida, como menu de videocassete */
+.menu-btn.selected,
+.menu-btn.action:hover:not(:disabled) {
+  opacity: 1;
+  background: #e9e7dd;
+  color: #0d0d0d;
+  text-shadow: 1.5px 0 rgba(255, 0, 0, 0.35), -1.5px 0 rgba(0, 160, 255, 0.35);
+  box-shadow: 0 0 14px rgba(255, 255, 255, 0.35);
+}
+.menu-btn.selected .cursor { visibility: visible; animation: rec-blink 0.9s steps(1) infinite; }
+.menu-btn:disabled { opacity: 0.35; cursor: not-allowed; }
+
+.menu-desc {
+  margin-top: 3.5vh;
+  max-width: min(560px, 42vw);
+  font-size: clamp(14px, 1.35vw, 20px);
+  line-height: 1.5;
+  text-transform: none;
+  letter-spacing: 0.04em;
+  opacity: 0.88;
+  min-height: 3em;
+}
+.menu-desc.typing { animation: desc-type 0.5s steps(24) both; }
+@keyframes desc-type { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+
+/* ---------- arquivo de fitas */
+.tapes-header { font-size: clamp(20px, 2.4vw, 36px); letter-spacing: 0.14em; margin-bottom: 4vh; }
+.tapes-body { display: flex; gap: 4vw; align-items: flex-start; }
+.tape-list { display: flex; flex-direction: column; gap: 1.2vh; flex: 1 1 44%; min-width: 0; }
+.tape-row {
+  font: inherit;
+  color: inherit;
+  text-shadow: inherit;
+  display: flex;
+  align-items: center;
+  gap: 1em;
+  background: rgba(20, 20, 20, 0.55);
+  border: 2px solid rgba(240, 240, 230, 0.25);
+  padding: 0.7em 0.9em;
+  font-size: clamp(14px, 1.45vw, 22px);
+  letter-spacing: 0.08em;
+  text-align: left;
+  cursor: pointer;
+  opacity: 0.75;
+}
+.tape-row .tape-label {
+  background: #d9d4c2;
+  color: #141414;
+  text-shadow: none;
+  padding: 0.15em 0.5em;
+  font-size: 0.85em;
+  white-space: nowrap;
+}
+.tape-row .tape-flag { margin-left: auto; color: #ff5a5a; font-size: 0.8em; }
+.tape-row.broken .tape-name { text-decoration: line-through; opacity: 0.6; }
+.tape-row.selected { opacity: 1; border-color: #e9e7dd; background: rgba(233, 231, 221, 0.14); box-shadow: 0 0 14px rgba(255, 255, 255, 0.2); }
+
+.tape-side { flex: 1 1 40%; display: flex; flex-direction: column; gap: 2vh; max-width: 520px; }
+.monitor {
+  position: relative;
+  aspect-ratio: 4 / 3;
+  background: #050505;
+  border: 10px solid #1b1b1a;
+  border-radius: 14px;
+  box-shadow: inset 0 0 40px rgba(0, 0, 0, 0.9), 0 0 0 2px #2c2c2a, 0 10px 40px rgba(0, 0, 0, 0.7);
+  overflow: hidden;
+}
+.monitor canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+  filter: saturate(0.3) contrast(1.2) brightness(0.95) blur(0.4px);
+}
+/* scanlines + curvatura do CRT */
+.monitor::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background:
+    repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.35) 0 1px, transparent 1px 3px),
+    radial-gradient(ellipse at center, transparent 55%, rgba(0, 0, 0, 0.65) 100%);
+  pointer-events: none;
+}
+.monitor-label { position: absolute; top: 0.6em; left: 0.8em; font-size: clamp(11px, 1vw, 15px); z-index: 1; }
+.monitor-label .rec-dot { margin-left: 0.6em; }
+.monitor-nosignal {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-size: clamp(18px, 2vw, 30px);
+  z-index: 1;
+  background: rgba(0, 0, 0, 0.35);
+  animation: rec-blink 1.4s steps(1) infinite;
+}
+.tape-info { font-size: clamp(12px, 1.15vw, 17px); line-height: 1.6; letter-spacing: 0.05em; }
+.tape-info .tape-title { font-size: 1.25em; margin-bottom: 0.4em; }
+.tape-info .tape-note { margin-top: 0.6em; text-transform: none; opacity: 0.8; }
+.tape-buttons { display: flex; gap: 1.2vw; flex-wrap: wrap; }
+.menu-btn.action {
+  font-size: clamp(15px, 1.5vw, 23px);
+  border: 2px solid rgba(240, 240, 230, 0.6);
+  padding: 0.5em 1em;
+  opacity: 0.9;
+}
+.menu-btn.action.secondary { border-color: rgba(240, 240, 230, 0.3); }
+
+/* botão "menu principal" na pausa */
+.pause-menu-btn { margin-top: 4vh; pointer-events: auto; font-size: clamp(15px, 1.5vw, 23px); border: 2px solid rgba(240, 240, 230, 0.6); }
+
+@media (max-width: 900px) {
+  .tapes-body { flex-direction: column; }
+  .tape-side { max-width: 460px; width: 100%; }
+  .menu-main { padding-top: 12vh; }
+  .menu-desc { max-width: 80vw; }
+}
+
+.menu-tapes { scrollbar-width: thin; scrollbar-color: rgba(233, 231, 221, 0.4) transparent; }
+
+/* =========================================================== LEVEL ! */
+/* Cartão de alerta vermelho piscando */
+.screen.alert .terminal {
+  color: #ff2020;
+  text-shadow: 2px 0 rgba(255, 0, 0, 0.8), -2px 0 rgba(255, 120, 0, 0.5), 0 0 14px rgba(255, 0, 0, 0.9);
+  animation: alert-blink 0.5s steps(1) infinite;
+}
+.screen.alert.overlay { background: rgba(14, 0, 0, 0.78); }
+@keyframes alert-blink {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.35; }
+}
+/* OSD e timestamp tremendo durante a fuga */
+#hud.shaky .osd { animation: osd-shake 0.09s steps(2) infinite; }
+#hud.shaky-hard .osd { animation: osd-shake-hard 0.07s steps(2) infinite; }
+@keyframes osd-shake {
+  0% { transform: translate(0, 0); }
+  50% { transform: translate(2px, -1px); }
+}
+@keyframes osd-shake-hard {
+  0% { transform: translate(-3px, 1px) skewX(-3deg); }
+  50% { transform: translate(4px, -2px) skewX(4deg); }
+}
