@@ -11,7 +11,8 @@
     "textures": "node scripts/encode-ktx2.mjs",
     "postinstall": "node scripts/copy-basis.mjs",
     "electron": "npm run build && electron .",
-    "build:exe": "npm run build && electron-builder --win portable --x64"
+    "build:exe": "npm run build && electron-builder --win portable --x64",
+    "icon": "node scripts/make-icon.mjs"
   },
   "dependencies": {
     "@dimforge/rapier3d-compat": "^0.21.0",
@@ -37,7 +38,8 @@
     "appId": "com.liminalspaces.backrooms",
     "productName": "Backrooms Found Footage",
     "directories": {
-      "output": "dist-electron"
+      "output": "dist-electron",
+      "buildResources": "build"
     },
     "files": [
       "dist/**/*",
@@ -55,7 +57,8 @@
           ]
         }
       ],
-      "signAndEditExecutable": false
+      "icon": "build/icon.png",
+      "signExecutable": false
     },
     "portable": {
       "artifactName": "Backrooms-Found-Footage-${version}-portable.exe"

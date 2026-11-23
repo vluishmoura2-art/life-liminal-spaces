@@ -29,6 +29,7 @@ function createWindow() {
     backgroundColor: '#000000',
     show: false,
     title: 'Backrooms — Found Footage',
+    icon: path.join(__dirname, 'icon.png'),
     webPreferences: {
       preload: path.join(__dirname, 'preload.cjs'),
       contextIsolation: true,
