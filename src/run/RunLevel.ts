@@ -14,6 +14,8 @@ const SEGMENTS = RUN_LENGTH / SEG;
 export const RUN_WIDTH = 3.4;
 /** A porta verde de saída (Level 94) fica na parede esquerda, a isso do fim do corredor (m). */
 export const EXIT_DOOR_FROM_END = 4;
+/** A porta de saída iluminada (Level 188) fica na parede direita, a isso do fim do corredor (m). */
+export const LIT_DOOR_FROM_END = 9;
 const H = 3.0;
 const LANES = [-1.05, 0, 1.05];
 const RED = new THREE.Color(1, 0.08, 0.04);
@@ -166,6 +168,18 @@ export class RunLevel {
       const exitSign = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.28, 0.9), lib.get('exitGreen'));
       exitSign.position.set(wx + 0.05, 2.55, dz);
       group.add(exitSign);
+      // porta de saída iluminada na parede direita: luz branca fria estourando pelas frestas (Level 188)
+      const lz = zEnd + LIT_DOOR_FROM_END;
+      const rx = half - 0.04;
+      box('hospitalDoor', 0.08, 2.2, 1.3, rx, 1.1, lz);
+      box('darkMetal', 0.1, 2.35, 0.1, rx, 1.17, lz - 0.7);
+      box('darkMetal', 0.1, 2.35, 0.1, rx, 1.17, lz + 0.7);
+      box('cColdLight', 0.02, 0.05, 1.3, rx - 0.05, 0.025, lz);
+      box('cColdLight', 0.02, 2.2, 0.04, rx - 0.05, 1.1, lz - 0.64);
+      box('cColdLight', 0.02, 2.2, 0.04, rx - 0.05, 1.1, lz + 0.64);
+      box('cColdLight', 0.02, 0.05, 1.3, rx - 0.05, 2.2, lz);
+      box('cFrosted', 0.03, 0.5, 0.6, rx - 0.04, 1.6, lz);
+      box('exitGreen', 0.06, 0.28, 0.9, rx - 0.05, 2.55, lz);
       for (let k = 0; k < 3; k++) {
         const curtain = new THREE.Mesh(new THREE.PlaneGeometry(RUN_WIDTH, H, 1, 1), lib.get('poolCurtain'));
         curtain.position.set(0, H / 2, zEnd + 0.4 + k * 0.5);

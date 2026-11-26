@@ -74,6 +74,7 @@ interface Cell {
   readonly exits: PoolExit[];
   readonly slides: Slide[];
   readonly doors: RAPIER.Collider[];
+  readonly glassDoors: RAPIER.Collider[];
 }
 
 interface LightSpec {
@@ -140,6 +141,8 @@ export class PoolLevel {
   private readonly seeds = new Map<number, number>();
   private readonly murkSalt = Math.floor(Math.random() * 1e6);
   readonly doorColliders = new Set<number>();
+  /** Portas de vidro fosco no alto de escadarias de azulejo (saída para o Level 188). */
+  readonly glassDoorColliders = new Set<number>();
 
   constructor(
     private readonly scene: THREE.Scene,
@@ -252,7 +255,8 @@ export class PoolLevel {
     this.scene.add(group);
     for (const f of fixtures) this.lights.add(f);
     for (const d of b.doors) this.doorColliders.add(d.handle);
-    this.cells.set(k, { key: k, cx, cz, info: { kind, murky }, group, colliders: b.colliders, fixtures, spots: b.spots, exits: b.exits, slides: b.slides, doors: b.doors });
+    for (const d of b.glassDoors) this.glassDoorColliders.add(d.handle);
+    this.cells.set(k, { key: k, cx, cz, info: { kind, murky }, group, colliders: b.colliders, fixtures, spots: b.spots, exits: b.exits, slides: b.slides, doors: b.doors, glassDoors: b.glassDoors });
   }
 
   private unload(c: Cell): void {
@@ -263,6 +267,7 @@ export class PoolLevel {
     this.physics.removeColliders(c.colliders);
     this.lights.remove(c.fixtures);
     for (const d of c.doors) this.doorColliders.delete(d.handle);
+    for (const d of c.glassDoors) this.glassDoorColliders.delete(d.handle);
     this.cells.delete(c.key);
   }
 }
@@ -279,6 +284,7 @@ class CellBuilder {
   readonly exits: PoolExit[] = [];
   readonly slides: Slide[] = [];
   readonly doors: RAPIER.Collider[] = [];
+  readonly glassDoors: RAPIER.Collider[] = [];
   private readonly lightSpecs: LightSpec[] = [];
   private readonly ox: number;
   private readonly oz: number;
@@ -321,6 +327,8 @@ class CellBuilder {
         break;
     }
     if (arrival !== null) this.arrival(arrival);
+    // escadaria de azulejos brancos subindo da água até uma porta de vidro fosco (Level 188)
+    if (info.kind === 'HUB' && ((this.cx === 0 && this.cz === 0) || this.rand() < 0.22)) this.frostedStairs();
     // Água em toda a célula (onde há parede/pilar ela fica escondida dentro)
     this.transparent.add(info.murky ? 'waterMurky' : 'water', flatGeometry(CELL, CELL, 1, true), this.ox + MID, WATER_Y, this.oz + MID);
   }
@@ -774,6 +782,27 @@ class CellBuilder {
     this.colliders.push(d);
     this.doors.push(d);
     this.light(lx, y + 3.2, lz + 1.2 * fz, 0, 0, 0, SUN, 4, false);
+  }
+
+  /** Escadaria de azulejos brancos encostada na parede norte, no corredor livre entre os pilares, e a porta de vidro fosco. */
+  private frostedStairs(): void {
+    const x = 4.5;
+    const top = 1.8;
+    const w = 0.75;
+    for (let k = 0; k < 6; k++) this.block(this.white, x - w, 5.5 - (k + 1) * 0.5, x + w, 5.5 - k * 0.5, 0, 0.3 * (k + 1));
+    this.block(this.white, x - w, WALL_T, x + w, 2.5, 0, top);
+    for (const s of [-1, 1]) this.block(this.blue, x + s * (w + 0.04) - 0.04, WALL_T, x + s * (w + 0.04) + 0.04, 5.5, 0, 0.15, false);
+    // porta de vidro fosco com moldura de azulejo, luz fria atrás e a placa verde de saída
+    const z = WALL_T + 0.04;
+    this.box('cFrosted', 1.0, 2.1, 0.06, x, top + 1.05, z, 0, false);
+    for (const s of [-0.56, 0.56]) this.box(this.white, 0.12, 2.25, 0.12, x + s, top + 1.12, z, 0, false);
+    this.box(this.white, 1.24, 0.12, 0.12, x, top + 2.2, z, 0, false);
+    this.box('darkMetal', 0.04, 0.3, 0.05, x + 0.36, top + 1.0, z + 0.05, 0, false);
+    this.box('exitGreen', 0.55, 0.2, 0.04, x, top + 2.45, z + 0.02, 0, false);
+    const d = this.physics.addStaticBox({ x: this.ox + x, y: top + 1.05, z: this.oz + z }, { x: 0.5, y: 1.05, z: 0.06 });
+    this.colliders.push(d);
+    this.glassDoors.push(d);
+    this.light(x, top + 2.9, 1.4, 0, 0, 0, COOL, 4, false);
   }
 
   /** O que fica atrás do jogador na chegada: a passagem de onde ele veio. */

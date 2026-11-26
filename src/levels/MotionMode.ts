@@ -45,6 +45,7 @@ export class MotionMode implements LevelMode {
   private phaseName: 'day' | 'dusk' | 'night' | 'dawn' = 'day';
   private leaving = false;
   private aimPickup: number | null = null;
+  private aimHotel = false;
   private readonly eye = new THREE.Vector3();
   private readonly look = new THREE.Vector3();
   private readonly tmp = new THREE.Vector3();
@@ -196,6 +197,14 @@ export class MotionMode implements LevelMode {
 
   onKey(code: string): boolean {
     if (code === 'KeyE') {
+      if (this.aimHotel && !this.leaving) {
+        this.leaving = true;
+        this.s.audio.pickup();
+        this.s.post.vhs.burst(0.6);
+        // a janela do quarto de hotel dentro da casa de brinquedo dá direto no pátio do Level 188
+        this.host.enterLevel188(94);
+        return true;
+      }
       this.pickUp();
       return true;
     }
@@ -292,6 +301,11 @@ export class MotionMode implements LevelMode {
     const hit = physics.castRay(this.eye, this.look, REACH_M);
     const p = hit ? level.pickupByCollider.get(hit.collider.handle) : undefined;
     this.aimPickup = p && !p.taken ? hit?.collider.handle ?? null : null;
+    this.aimHotel = !!hit && level.hotelColliders.has(hit.collider.handle);
+    if (this.aimHotel) {
+      hud.prompt('[E] ABRIR A JANELA DO QUARTO DE HOTEL');
+      return;
+    }
     hud.prompt(this.aimPickup !== null && p ? (p.kind === 'water' ? '[E] PEGAR ÁGUA DE AMÊNDOA' : '[E] PEGAR PILHAS') : null);
   }
 

@@ -76,6 +76,16 @@ export const TAPES: readonly Tape[] = [
     note: 'Um bairro de maquete sob um céu azul perfeito demais, colinas aparadas e um castelo de vidro no horizonte. Quando o sol se põe, as Animations saem para as ruas. Abrigue-se antes do anoitecer.',
     available: true,
   },
+  {
+    level: 188,
+    code: 'FITA 188',
+    cam: 'CAM 188',
+    name: 'LEVEL 188: THE COURTYARD OF WINDOWS',
+    classLine: LEVEL_CARDS[188].lines[0] ?? '',
+    tags: LEVEL_CARDS[188].lines[1] ?? '',
+    note: 'Um pátio de hotel brutalista fechado por quinze andares de janelas, sob uma claraboia fosca em crepúsculo eterno. Não há onde se esconder. Não encare as janelas.',
+    available: true,
+  },
 ];
 
 const MAIN_ITEMS = [

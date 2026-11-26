@@ -53,6 +53,7 @@ export class ExploreMode implements LevelMode {
     this.interaction.onPortal = (p) => {
       if (p.kind === 'pool') host.enterLevel37(this.progression.level);
       else if (p.kind === 'motion') host.enterLevel94(this.progression.level);
+      else if (p.kind === 'court') host.enterLevel188(this.progression.level);
       else host.enterLevelExclamation();
     };
 
@@ -175,6 +176,7 @@ export class ExploreMode implements LevelMode {
   /** Silencia sons próprios ao sair para o Level !. */
   suspend(): void {
     this.heat.mute();
+    this.interaction.mute();
     this.s.director.clear(this.s.scene);
     this.s.director.active = false;
   }

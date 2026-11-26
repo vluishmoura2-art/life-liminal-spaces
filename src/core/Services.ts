@@ -55,6 +55,10 @@ export interface ModeHost {
   enterLevel94(from: 0 | 1 | 2 | '!' | 37): void;
   /** Desceu ao porão da casa escura do Level 94. */
   leaveMotion(to: 1 | 2): void;
+  /** Passagem para o Level 188 (porta de metal, elevador de carga, porta de manutenção, casa de brinquedo, vidro fosco, saída do Level !). */
+  enterLevel188(from: 0 | 1 | 2 | '!' | 37 | 94): void;
+  /** Desceu pela escada de emergência do Level 188. */
+  leaveCourtyard(to: 1 | 2): void;
   /** Saída para um nível seguro: fim da gravação. */
   escape(title: string, sub: string): void;
 }

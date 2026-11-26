@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { loadPBRMaterial, type PBROptions } from '@/render/pbr';
 import { makePoolLibraryMaterials } from '@/pool/poolMaterials';
 import { makeMotionLibraryMaterials } from '@/motion/motionMaterials';
+import { makeCourtLibraryMaterials, makeCourtyardEnv } from '@/court/courtMaterials';
 
 /** Metros por repetição de textura (as UVs da geometria já vêm em metros). */
 const TILE: Record<string, number> = {
@@ -199,20 +200,26 @@ export class MaterialLibrary {
       this.mats.set(key, mat);
       TILE[key] = tile;
     }
+    // Level 188: pátio de concreto úmido, corredores de hotel; poças refletem as janelas acesas
+    for (const [key, mat, tile] of makeCourtLibraryMaterials((k) => this.get(k) as THREE.MeshStandardMaterial)) {
+      this.mats.set(key, mat);
+      TILE[key] = tile;
+    }
+    this.mats.set('courtPuddle', this.makePuddle(renderer, makeCourtyardEnv(renderer), 0x0a1016));
   }
 
   /** Água parada: quase espelhada, turva/esverdeada, refletindo um "teto de fluorescentes" genérico. */
-  private makePuddle(renderer: THREE.WebGLRenderer): THREE.Material {
+  private makePuddle(renderer: THREE.WebGLRenderer, env?: THREE.Texture, color = 0x0f1a16): THREE.Material {
     const concrete = this.get('concreteFloor') as THREE.MeshStandardMaterial;
     return new THREE.MeshPhysicalMaterial({
-      color: 0x0f1a16,
+      color,
       roughness: 0.05,
       metalness: 0,
       transparent: true,
       opacity: 0.86,
       normalMap: concrete.normalMap,
       normalScale: new THREE.Vector2(0.06, 0.06),
-      envMap: makeFluorescentEnv(renderer),
+      envMap: env ?? makeFluorescentEnv(renderer),
       envMapIntensity: 0.9,
       polygonOffset: true,
       polygonOffsetFactor: -2,

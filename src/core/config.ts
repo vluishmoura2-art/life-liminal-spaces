@@ -1,5 +1,5 @@
 /** Identificador de nível: 0, 1 e 2 são o mundo em chunks; '!' é o corredor do Level !; 37 são as Poolrooms. */
-export type LevelId = 0 | 1 | 2 | '!' | 37 | 94;
+export type LevelId = 0 | 1 | 2 | '!' | 37 | 94 | 188;
 export type WorldLevel = 0 | 1 | 2;
 
 /** Maior passo de tempo aceito por quadro (s): travadas não teleportam nada. */
@@ -22,11 +22,11 @@ export interface LaunchOptions {
   readonly transitionL1Seconds: number;
 }
 
-/** Lê os parâmetros de depuração da URL (?level=0|1|2|!|37|94, ?nointro, ?transition=N, ?transition2=N). */
+/** Lê os parâmetros de depuração da URL (?level=0|1|2|!|37|94|188, ?nointro, ?transition=N, ?transition2=N). */
 export function readLaunchOptions(search: string): LaunchOptions {
   const params = new URLSearchParams(search);
   const raw = params.get('level');
-  const startLevel: LevelId = raw === '!' ? '!' : raw === '37' ? 37 : raw === '94' ? 94 : raw === '1' ? 1 : raw === '2' ? 2 : 0;
+  const startLevel: LevelId = raw === '!' ? '!' : raw === '37' ? 37 : raw === '94' ? 94 : raw === '188' ? 188 : raw === '1' ? 1 : raw === '2' ? 2 : 0;
   return {
     startLevel,
     skipIntro: params.has('nointro'),

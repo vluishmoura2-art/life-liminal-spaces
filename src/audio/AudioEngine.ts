@@ -59,6 +59,10 @@ export class AudioEngine {
   private motionAmount = 0;
   private motionNight = 0;
   private motionBed: GainNode | null = null;
+  /** Level 188: zumbido elétrico grave da claraboia e o eco do poço de concreto do pátio. */
+  private courtAmount = 0;
+  private courtIndoors = 0;
+  private courtBed: GainNode | null = null;
   private underwater = false;
   private started = false;
   private zone = 0;
@@ -311,6 +315,141 @@ export class AudioEngine {
     if (this.started && amount > 0 && !this.motionBed) this.buildMotionBed();
   }
 
+  /** Level 188: `indoors` 0..1 (corredores abafam o zumbido da claraboia). */
+  setCourtyard(amount: number, indoors: number): void {
+    this.courtAmount = amount;
+    this.courtIndoors = indoors;
+    if (this.started && amount > 0 && !this.courtBed) this.buildCourtBed();
+  }
+
+  private buildCourtBed(): void {
+    const ctx = this.ctx;
+    this.courtBed = ctx.createGain();
+    this.courtBed.gain.value = 0;
+    this.courtBed.connect(this.dry);
+    // rede elétrica de 50 Hz e harmônicos: o zumbido grave e contínuo da claraboia
+    for (const [f, g] of [
+      [50, 0.06],
+      [100, 0.04],
+      [150, 0.014],
+      [200, 0.006],
+    ] as const) {
+      const o = ctx.createOscillator();
+      o.frequency.value = f;
+      const og = ctx.createGain();
+      og.gain.value = g;
+      o.connect(og).connect(this.courtBed);
+      o.start();
+    }
+    // chiado elétrico fino (reator velho), pulsando devagar
+    const buzz = ctx.createOscillator();
+    buzz.type = 'sawtooth';
+    buzz.frequency.value = 100;
+    const bbp = ctx.createBiquadFilter();
+    bbp.type = 'bandpass';
+    bbp.frequency.value = 1400;
+    bbp.Q.value = 5;
+    const bg = ctx.createGain();
+    bg.gain.value = 0.006;
+    const lfo = ctx.createOscillator();
+    lfo.frequency.value = 0.13;
+    const lg = ctx.createGain();
+    lg.gain.value = 0.004;
+    lfo.connect(lg).connect(bg.gain);
+    buzz.connect(bbp).connect(bg).connect(this.courtBed);
+    // ar parado do poço: ronco grave
+    const n = this.noiseSource();
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.value = 110;
+    const ng = ctx.createGain();
+    ng.gain.value = 0.28;
+    n.connect(lp).connect(ng).connect(this.courtBed);
+    const send = ctx.createGain();
+    send.gain.value = 0.35;
+    bg.connect(send).connect(this.reverbLarge);
+    [buzz, lfo, n].forEach((x) => x.start());
+  }
+
+  /** Vidro de janela estilhaçando lá no alto e os cacos chovendo no concreto. */
+  glassShatter(pos: THREE.Vector3, fallSeconds = 1.2): void {
+    if (!this.started) return;
+    const ctx = this.ctx;
+    const t = ctx.currentTime;
+    const p = this.panner(pos, 6);
+    const n = this.noiseSource(false);
+    const hp = ctx.createBiquadFilter();
+    hp.type = 'highpass';
+    hp.frequency.value = 1800;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(1.1, t + 0.008);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.7);
+    n.connect(hp).connect(g).connect(p);
+    n.start(t);
+    n.stop(t + 0.75);
+    for (let i = 0; i < 26; i++) {
+      const at = t + Math.random() * 0.5 + (i > 12 ? fallSeconds + Math.random() * 0.6 : 0);
+      const o = ctx.createOscillator();
+      o.frequency.value = 3000 + Math.random() * 5000;
+      const og = ctx.createGain();
+      og.gain.setValueAtTime(0.0001, at);
+      og.gain.exponentialRampToValueAtTime(0.18 + Math.random() * 0.2, at + 0.002);
+      og.gain.exponentialRampToValueAtTime(0.0005, at + 0.05 + Math.random() * 0.12);
+      o.connect(og).connect(p);
+      o.start(at);
+      o.stop(at + 0.2);
+    }
+    this.out(p, 1.4);
+  }
+
+  /** Imitação abafada de voz humana (Skin-Stealer): sílabas sem sentido, como através de uma parede. */
+  muffledVoice(pos: THREE.Vector3, gain = 0.5): void {
+    if (!this.started) return;
+    const ctx = this.ctx;
+    const t = ctx.currentTime;
+    const p = this.panner(pos, 2.5);
+    const o = ctx.createOscillator();
+    o.type = 'sawtooth';
+    const base = 95 + Math.random() * 70;
+    const syll = 3 + Math.floor(Math.random() * 4);
+    let at = t;
+    const f1 = ctx.createBiquadFilter();
+    f1.type = 'bandpass';
+    f1.Q.value = 6;
+    const f2 = ctx.createBiquadFilter();
+    f2.type = 'bandpass';
+    f2.Q.value = 8;
+    const env = ctx.createGain();
+    env.gain.value = 0.0001;
+    for (let i = 0; i < syll; i++) {
+      const len = 0.12 + Math.random() * 0.22;
+      o.frequency.setValueAtTime(base * (0.8 + Math.random() * 0.5), at);
+      o.frequency.linearRampToValueAtTime(base * (0.7 + Math.random() * 0.6), at + len);
+      f1.frequency.setValueAtTime(350 + Math.random() * 500, at);
+      f2.frequency.setValueAtTime(900 + Math.random() * 1300, at);
+      env.gain.setValueAtTime(0.0001, at);
+      env.gain.exponentialRampToValueAtTime(gain, at + 0.03);
+      env.gain.exponentialRampToValueAtTime(0.0001, at + len);
+      at += len + 0.04 + Math.random() * 0.12;
+    }
+    const shaper = ctx.createWaveShaper();
+    const curve = new Float32Array(256);
+    for (let i = 0; i < 256; i++) curve[i] = Math.tanh(((i / 255) * 2 - 1) * 4);
+    shaper.curve = curve;
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.value = 1100;
+    const mix = ctx.createGain();
+    mix.gain.value = 0.6;
+    o.connect(f1).connect(mix);
+    o.connect(f2).connect(mix);
+    mix.connect(shaper).connect(lp).connect(env).connect(p);
+    this.out(p, 0.9);
+    o.start(t);
+    o.stop(at + 0.1);
+  }
+
   private buildMotionBed(): void {
     const ctx = this.ctx;
     this.motionBed = ctx.createGain();
@@ -509,7 +648,8 @@ export class AudioEngine {
 
     const pool = this.poolAmount;
     const motion = this.motionAmount;
-    const dryLand = Math.max(0, 1 - pool - motion);
+    const court = this.courtAmount;
+    const dryLand = Math.max(0, 1 - pool - motion - court);
     const hum = Math.min(1, lightLevel * 1.3) * dryLand;
     // pesos de cada nível (zona 0..2)
     const w0 = Math.max(0, 1 - zone);
@@ -523,7 +663,7 @@ export class AudioEngine {
     this.setParam(this.rumble.gain, (0.012 + w1 * 0.03 + w2 * 0.045) * dryLand + pool * 0.006, 1);
     // galpão enorme só no Level 1; túneis estreitos voltam ao reverb curto (e mais molhado)
     this.setParam(this.reverbSmall.gain, (w0 + w2 * 1.4) * dryLand + motion * 0.12, 0.5);
-    this.setParam(this.reverbLarge.gain, w1 * dryLand, 0.5);
+    this.setParam(this.reverbLarge.gain, w1 * dryLand + court * (1.1 - this.courtIndoors * 0.6), 0.5);
     // Level 37: salões de azulejo ecoando por segundos; debaixo d'água, tudo abafado
     this.setParam(this.reverbPool.gain, pool * (this.underwater ? 0.5 : 1.15), 0.4);
     this.setParam(this.muffle.frequency, this.underwater ? 480 : 20000, 0.06);
@@ -531,6 +671,8 @@ export class AudioEngine {
     if (this.poolDrone) this.setParam(this.poolDrone.gain, this.underwater ? 1.4 : 0.45, 0.3);
     // dia: silêncio artificial; noite: zumbido e projetor
     if (this.motionBed) this.setParam(this.motionBed.gain, motion * this.motionNight, 1.5);
+    // Level 188: o zumbido da claraboia domina o pátio; nos corredores fica abafado
+    if (this.courtBed) this.setParam(this.courtBed.gain, court * (1 - this.courtIndoors * 0.6), 0.8);
   }
 
   /** Eventos esporádicos (goteiras, estrondos distantes): avaliados a cada quadro, mas raros. */
@@ -539,6 +681,16 @@ export class AudioEngine {
 
     this.nextDrip -= dt;
     if (this.motionAmount > 0.5) return; // Level 94: nem pingo, nem vento, nem pássaro
+    // Level 188: pingos raros dos ralos e das calhas, ecoando no poço de concreto
+    if (this.courtAmount > 0.5) {
+      if (this.nextDrip <= 0) {
+        this.nextDrip = 2 + Math.random() * 7;
+        const a = Math.random() * Math.PI * 2;
+        const r = 5 + Math.random() * 25;
+        this.drip(this.tmpF.set(this.listenerPos.x + Math.cos(a) * r, 0.3 + Math.random() * 3, this.listenerPos.z + Math.sin(a) * r));
+      }
+      return;
+    }
     // Level 37: pingos raros, longe, ecoando pelos salões
     if (this.poolAmount > 0.5) {
       if (this.nextDrip <= 0) {
@@ -1138,7 +1290,7 @@ export class AudioEngine {
    * - 'static': chiado de rádio (Smilers)
    * - 'drone': respiração úmida/estalos (Skin-Stealer)
    */
-  loop(kind: 'growl' | 'static' | 'drone' | 'steam' | 'machine' | 'flutter' | 'horde', pos: THREE.Vector3): LoopHandle {
+  loop(kind: 'growl' | 'static' | 'drone' | 'steam' | 'machine' | 'flutter' | 'horde' | 'whine', pos: THREE.Vector3): LoopHandle {
     if (!this.started) return { setPosition() {}, setGain() {}, stop() {} };
     const ctx = this.ctx;
     const p = this.panner(pos, kind === 'static' ? 1.5 : 2.5);
@@ -1280,6 +1432,29 @@ export class AudioEngine {
       shl.connect(shg).connect(sh.gain);
       n2.connect(bp).connect(sh).connect(gain);
       sources.push(n, sl, o, ol, n2, shl);
+    } else if (kind === 'whine') {
+      // canos zumbindo agudo (Level 2 → Level 188): duas senoides batendo + chiado fino
+      for (const [f, g] of [
+        [2150, 0.25],
+        [2163, 0.25],
+        [4300, 0.05],
+      ] as const) {
+        const o = ctx.createOscillator();
+        o.frequency.value = f;
+        const og = ctx.createGain();
+        og.gain.value = g;
+        o.connect(og).connect(gain);
+        sources.push(o);
+      }
+      const n = this.noiseSource();
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.value = 2150;
+      bp.Q.value = 12;
+      const ng = ctx.createGain();
+      ng.gain.value = 0.4;
+      n.connect(bp).connect(ng).connect(gain);
+      sources.push(n);
     } else if (kind === 'flutter') {
       // asas grandes batendo
       const n = this.noiseSource();

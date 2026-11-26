@@ -67,6 +67,7 @@ interface Chunk {
   readonly pickups: Pickup[];
   readonly exits: BasementExit[];
   readonly windows: RAPIER.Collider[];
+  readonly hotels: RAPIER.Collider[];
 }
 
 interface Rect {
@@ -129,6 +130,8 @@ export class MotionLevel {
   private readonly zones = new Map<number, Zone>();
   private readonly salt = Math.floor(Math.random() * 1e6);
   readonly windowColliders = new Set<number>();
+  /** Janela do quarto de hotel dentro de uma casa (passagem para o Level 188). */
+  readonly hotelColliders = new Set<number>();
   readonly pickupByCollider = new Map<number, Pickup>();
   /** Partes fixas (fora dos chunks): o castelo visto de longe e a passagem de chegada. */
   private readonly fixed = new THREE.Group();
@@ -351,9 +354,10 @@ export class MotionLevel {
     this.scene.add(group);
     for (const f of fixtures) this.lights.add(f);
     for (const w of b.windows) this.windowColliders.add(w.handle);
+    for (const h of b.hotels) this.hotelColliders.add(h.handle);
     for (const p of b.pickups) this.pickupByCollider.set(p.collider.handle, p);
     const k = key(cx, cz);
-    this.chunks.set(k, { key: k, cx, cz, group, colliders: b.colliders, fixtures, houses: b.houses, pickups: b.pickups, exits: b.exits, windows: b.windows });
+    this.chunks.set(k, { key: k, cx, cz, group, colliders: b.colliders, fixtures, houses: b.houses, pickups: b.pickups, exits: b.exits, windows: b.windows, hotels: b.hotels });
   }
 
   private unload(c: Chunk): void {
@@ -364,6 +368,7 @@ export class MotionLevel {
     this.physics.removeColliders(c.colliders);
     this.lights.remove(c.fixtures);
     for (const w of c.windows) this.windowColliders.delete(w.handle);
+    for (const h of c.hotels) this.hotelColliders.delete(h.handle);
     for (const p of c.pickups) this.pickupByCollider.delete(p.collider.handle);
     this.chunks.delete(c.key);
   }
@@ -469,6 +474,7 @@ class ChunkBuilder {
   readonly pickups: Pickup[] = [];
   readonly exits: BasementExit[] = [];
   readonly windows: RAPIER.Collider[] = [];
+  readonly hotels: RAPIER.Collider[] = [];
   private readonly lamps: { pos: THREE.Vector3; brightness: number }[] = [];
   private readonly ox: number;
   private readonly oz: number;
@@ -573,7 +579,9 @@ class ChunkBuilder {
       const dark = !origin && ((this.cx === -1 && this.cz === 0 && i === 3) || rand() < 0.1);
       const x0 = ox + hx;
       const z0 = oz + hz;
-      this.house(x0, z0, face, Math.floor(rand() * HOUSE_KEYS.length), dark);
+      // às vezes o quarto dos fundos é um quarto de hotel de verdade, com vista para o pátio do Level 188
+      const hotel = !dark && !origin && ((this.cx === 1 && this.cz === 0 && i === 0) || rand() < 0.07);
+      this.house(x0, z0, face, Math.floor(rand() * HOUSE_KEYS.length), dark, hotel);
       holes.push({ x0, z0, x1: x0 + HW, z1: z0 + HD });
       // caminho até a porta, árvore e caixa de correio no jardim
       const doorX = x0 + HW / 2;
@@ -604,7 +612,7 @@ class ChunkBuilder {
    * sem janelas (o melhor esconderijo), móveis simples e estáticos. A "casa escura" não tem móveis,
    * só um alçapão com escada para o porão.
    */
-  private house(x0: number, z0: number, face: 'n' | 's', color: number, dark: boolean): void {
+  private house(x0: number, z0: number, face: 'n' | 's', color: number, dark: boolean, hotel = false): void {
     const wallKey = HOUSE_KEYS[color] ?? 'mHouse0';
     const roofKey = ROOF_KEYS[color % ROOF_KEYS.length] ?? 'mRoof0';
     const inner = dark ? 'mDark' : 'mInterior';
@@ -745,11 +753,34 @@ class ChunkBuilder {
     }
     // estante
     B('wood', HW - T - 0.4, 4.4, HW - T, 5.8, FLOOR, FLOOR + 1.9);
-    // quarto dos fundos: cama, criado-mudo, guarda-roupa
-    B(fabric, 0.4, 6.3, 2.0, HD - T, FLOOR, FLOOR + 0.5);
-    B('mTrim', 0.4, HD - T - 0.15, 2.0, HD - T, FLOOR + 0.5, FLOOR + 1.0, false);
-    B('wood', 2.1, HD - T - 0.5, 2.6, HD - T, FLOOR, FLOOR + 0.5);
-    B('wood', 4.5, HD - T - 0.6, 6.3, HD - T, FLOOR, FLOOR + 2.0);
+    if (hotel) {
+      // quarto dos fundos: por dentro, um quarto de hotel real — carpete, papel de parede gasto,
+      // cama de casal e uma janela na parede dos fundos dando para o pátio do Level 188
+      const v0 = FRONT_ROOM + 0.12;
+      const v1 = HD - T;
+      this.batch.add('cCarpet', flatGeometry(HW - 2 * T, v1 - v0, this.lib.tile('cCarpet'), true), X(HW / 2), FLOOR + 0.008, Z((v0 + v1) / 2));
+      B('cHotelWall', T, v0, T + 0.012, v1, FLOOR, H1, false);
+      B('cHotelWall', HW - T - 0.012, v0, HW - T, v1, FLOOR, H1, false);
+      B('cHotelWall', T, v1 - 0.012, 3.3, v1, FLOOR, H1, false);
+      B('cHotelWall', 5.7, v1 - 0.012, HW - T, v1, FLOOR, H1, false);
+      B('cHotelWall', 3.3, v1 - 0.012, 5.7, v1, FLOOR, FLOOR + 0.8, false);
+      B('cHotelWall', 3.3, v1 - 0.012, 5.7, v1, FLOOR + 2.4, H1, false);
+      const view = B('mDark', 3.4, v1 - 0.03, 5.6, v1 - 0.01, FLOOR + 0.8, FLOOR + 2.4);
+      if (view) this.hotels.push(view);
+      // a vista do pátio (plano com UV 0..1 virado para dentro do quarto)
+      this.batch.add('cCourtView', new THREE.PlaneGeometry(2.2, 1.6), X(4.5), FLOOR + 1.6, Z(v1 - 0.035), face === 'n' ? Math.PI : 0);
+      B('mTrim', 3.3, v1 - 0.08, 5.7, v1, FLOOR + 0.72, FLOOR + 0.8, false);
+      B('cBedding', 0.4, v0 + 0.2, 2.2, v0 + 2.4, FLOOR, FLOOR + 0.55);
+      B('wood', 0.3, v0 + 0.1, 2.3, v0 + 0.2, FLOOR, FLOOR + 1.1, false);
+      B('wood', 2.35, v0 + 0.15, 2.8, v0 + 0.6, FLOOR, FLOOR + 0.55);
+      B('cWarmLight', 2.47, v0 + 0.27, 2.68, v0 + 0.48, FLOOR + 0.6, FLOOR + 0.85, false);
+    } else {
+      // quarto dos fundos: cama, criado-mudo, guarda-roupa
+      B(fabric, 0.4, 6.3, 2.0, HD - T, FLOOR, FLOOR + 0.5);
+      B('mTrim', 0.4, HD - T - 0.15, 2.0, HD - T, FLOOR + 0.5, FLOOR + 1.0, false);
+      B('wood', 2.1, HD - T - 0.5, 2.6, HD - T, FLOOR, FLOOR + 0.5);
+      B('wood', 4.5, HD - T - 0.6, 6.3, HD - T, FLOOR, FLOOR + 2.0);
+    }
 
     // suprimentos em cima da mesa
     if (this.rand() < 0.45) {

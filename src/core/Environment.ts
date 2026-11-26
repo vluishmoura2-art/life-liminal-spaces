@@ -44,6 +44,12 @@ const MOTION_SKY_NIGHT = new THREE.Color(0x4a5a82);
 const MOTION_GROUND_DAY = new THREE.Color(0xb4dc8a);
 const MOTION_GROUND_NIGHT = new THREE.Color(0x07080c);
 
+// Level 188: claraboia fosca, azul-acinzentado frio; corredores quase no breu
+const COURT_FOG = new THREE.Color(0x1d2733);
+const COURT_FOG_IN = new THREE.Color(0x07090b);
+const COURT_SKY = new THREE.Color(0x8ea4bd);
+const COURT_GROUND = new THREE.Color(0x262e36);
+
 /** Quão rápido a densidade da neblina acompanha a mudança de setor (1/s). */
 const FOG_FOLLOW_RATE = 0.5;
 
@@ -140,6 +146,22 @@ export class Environment {
     this.hemi.groundColor.copy(MOTION_GROUND_DAY).lerp(MOTION_GROUND_NIGHT, n);
     this.hemi.intensity = THREE.MathUtils.lerp(2.1, 0.09, n) * (1 - indoors * 0.45);
     return this.fog.color;
+  }
+
+  /**
+   * Level 188: crepúsculo artificial eterno — azul-acinzentado frio vindo da claraboia.
+   * `indoors` 0..1: nos corredores a luz da claraboia não chega (só as fluorescentes).
+   */
+  applyCourtyard(indoors: number): void {
+    const k = Math.max(0, Math.min(1, indoors));
+    this.fog.color.copy(COURT_FOG).lerp(COURT_FOG_IN, k);
+    // nos corredores a neblina fica um pouco mais densa, mas as janelas do outro lado do pátio seguem visíveis
+    this.fogDensity = THREE.MathUtils.lerp(0.0125, 0.02, k);
+    this.fog.density = this.fogDensity;
+    this.background.copy(this.fog.color);
+    this.hemi.color.copy(COURT_SKY);
+    this.hemi.groundColor.copy(COURT_GROUND);
+    this.hemi.intensity = THREE.MathUtils.lerp(0.95, 0.08, k);
   }
 
   static dustColor(zone: number, run: boolean): THREE.Color {

@@ -59,9 +59,9 @@ export interface Vent {
  * ou para o Level 37 (porta de metal úmida, escadaria alagada ou escotilha com cano estourado).
  */
 export interface Portal {
-  readonly kind: 'door' | 'mark' | 'pool' | 'motion';
-  /** Aparência da passagem para o Level 37 (door/stairs/hatch) ou para o Level 94 (painting/whiteDoor/ladder). */
-  readonly look?: 'door' | 'stairs' | 'hatch' | 'painting' | 'whiteDoor' | 'ladder';
+  readonly kind: 'door' | 'mark' | 'pool' | 'motion' | 'court';
+  /** Aparência da passagem: Level 37 (door/stairs/hatch), Level 94 (painting/whiteDoor/ladder), Level 188 (bareWall/freight/humDoor). */
+  readonly look?: 'door' | 'stairs' | 'hatch' | 'painting' | 'whiteDoor' | 'ladder' | 'bareWall' | 'freight' | 'humDoor';
   readonly collider: RAPIER.Collider;
 }
 
@@ -260,6 +260,7 @@ class ChunkBuilder {
     this.placePortal();
     this.placePoolPortal();
     this.placeMotionPortal();
+    this.placeCourtPortal();
     this.puddlesPass();
     yield;
 
@@ -866,6 +867,80 @@ class ChunkBuilder {
       const collider = this.ctx.physics.addStaticBox({ x: x + nx * 0.1, y: 1.05, z: z + nz * 0.1 }, { x: 0.55, y: 1.05, z: 0.08 }, rotY);
       this.colliders.push(collider);
       this.portals.push({ kind: 'motion', look, collider });
+      return;
+    }
+  }
+
+  /**
+   * Raramente: passagem para o Level 188 —
+   * Level 0: trecho de parede onde o papel amarelo foi arrancado, revelando concreto cinza e uma porta de metal pesada;
+   * Level 1: elevador de carga enferrujado do depósito, com o indicador de andar aceso;
+   * Level 2: porta de manutenção com luz fria vazando por baixo, sob canos que zumbem agudo.
+   */
+  private placeCourtPortal(): void {
+    const { info } = this;
+    const l2 = isL2(info.kind);
+    if (info.t % 1 > 0.05 && info.t % 1 < 0.95) return;
+    const chance = info.kind === 'L0' ? 0.04 : l2 ? 0.05 : 0.045;
+    if (hash3(info.cx, info.cz, 409) > chance || !this.wallSegs.length) return;
+    const look: NonNullable<Portal['look']> = info.kind === 'L0' ? 'bareWall' : l2 ? 'humDoor' : 'freight';
+    for (let tries = 0; tries < 8; tries++) {
+      const s = this.wallSegs[Math.floor(this.rand() * this.wallSegs.length)];
+      if (!s) continue;
+      const side = this.rand() < 0.5 ? -1 : 1;
+      const nx = s.alongX ? 0 : side;
+      const nz = s.alongX ? side : 0;
+      const off = s.thick / 2 + (s.thick >= L2_THICK ? PIPE_DEPTH : 0) + 0.03;
+      const lx = s.x + nx * off;
+      const lz = s.z + nz * off;
+      if (lx < 1.2 || lz < 1.2 || lx > CHUNK - 1.2 || lz > CHUNK - 1.2) continue;
+      if (!this.occupy(lx + nx * 1.5, lz + nz * 1.5)) continue;
+      const x = this.ox + lx;
+      const z = this.oz + lz;
+      const rotY = Math.atan2(nx, nz);
+      const ax = Math.cos(rotY);
+      const az = -Math.sin(rotY);
+      const out = (d: number, y: number, a = 0) => [x + nx * d + ax * a, y, z + nz * d + az * a] as const;
+      if (look === 'bareWall') {
+        // papel de parede arrancado: concreto cinza à mostra, tiras penduradas nas bordas e no carpete
+        this.box('concreteWall', 2.3, 2.62, 0.02, ...out(0.012, 1.31), rotY, false);
+        for (const sx of [-1.2, 1.2]) this.batch.add(this.lib.wallpaperKey(0), new THREE.PlaneGeometry(0.18, 1.4), ...out(0.03, 1.6, sx), rotY + sx * 0.25);
+        for (let k = 0; k < 4; k++) {
+          const [px, , pz] = out(0.3 + this.rand() * 0.8, 0, (this.rand() - 0.5) * 2);
+          this.batch.add(this.lib.wallpaperKey(0), flatGeometry(0.35, 0.16, 1, true).rotateY(this.rand() * 3), px, 0.012, pz);
+        }
+        this.box('cHeavyDoor', 1.15, 2.25, 0.07, ...out(0.05, 1.125), rotY, false);
+        for (const sx of [-0.63, 0.63]) this.box('darkMetal', 0.1, 2.35, 0.1, ...out(0.05, 1.17, sx), rotY, false);
+        this.box('darkMetal', 1.36, 0.1, 0.1, ...out(0.05, 2.3), rotY, false);
+        this.box('rustMetal', 0.85, 0.07, 0.07, ...out(0.11, 1.08), rotY, false);
+        for (const sx of [-0.45, 0.45]) for (const y of [0.35, 1.2, 2.0]) this.box('darkMetal', 0.06, 0.06, 0.03, ...out(0.1, y, sx), rotY, false);
+      } else if (look === 'freight') {
+        // elevador de carga: portas de aço enferrujadas, moldura grossa, painel e indicador âmbar
+        this.box('rustMetal', 2.2, 2.5, 0.06, ...out(0.05, 1.25), rotY, false);
+        this.box('darkMetal', 0.03, 2.5, 0.08, ...out(0.08, 1.25), rotY, false);
+        for (const sx of [-1.22, 1.22]) this.box('darkMetal', 0.25, 2.9, 0.2, ...out(0.1, 1.45, sx), rotY, false);
+        this.box('darkMetal', 2.7, 0.35, 0.2, ...out(0.1, 2.72), rotY, false);
+        this.box('paintYellow', 2.2, 0.1, 0.02, ...out(0.09, 0.05), rotY, false);
+        this.box('darkMetal', 0.2, 0.35, 0.06, ...out(0.1, 1.25, 1.55), rotY, false);
+        this.box('cIndicator', 0.08, 0.08, 0.03, ...out(0.14, 1.32, 1.55), rotY, false);
+        this.box('cIndicator', 0.5, 0.12, 0.03, ...out(0.2, 2.72), rotY, false);
+      } else {
+        // porta de manutenção cinza, faixa de luz fria vazando por baixo, canos que zumbem acima
+        this.box('paintedMetal', 1.0, 2.05, 0.06, ...out(0.05, 1.025), rotY, false);
+        for (const sx of [-0.55, 0.55]) this.box('darkMetal', 0.08, 2.15, 0.1, ...out(0.05, 1.07, sx), rotY, false);
+        this.box('darkMetal', 1.18, 0.08, 0.1, ...out(0.05, 2.12), rotY, false);
+        this.box('valveRed', 0.12, 0.05, 0.06, ...out(0.1, 1.0, 0.34), rotY, false);
+        this.batch.add('cColdLight', new THREE.PlaneGeometry(1.0, 0.035), ...out(0.085, 0.018), rotY);
+        const [lx2, , lz2] = out(0.6, 0.002);
+        this.batch.add('cColdLight', flatGeometry(0.9, 0.5, 1, true).rotateY(rotY), lx2, 0.004, lz2);
+        for (let k = 0; k < 3; k++) {
+          const [cx, , cz] = out(0.18 + k * 0.17, 0);
+          this.batch.add('rustPipe', cylinderGeometry(0.06 + k * 0.015, 3.2, this.lib.tile('rustPipe'), 10).rotateZ(Math.PI / 2).rotateY(rotY), cx, 2.35 + k * 0.12, cz);
+        }
+      }
+      const collider = this.ctx.physics.addStaticBox({ x: x + nx * 0.1, y: 1.1, z: z + nz * 0.1 }, { x: look === 'freight' ? 1.1 : 0.58, y: 1.1, z: 0.08 }, rotY);
+      this.colliders.push(collider);
+      this.portals.push({ kind: 'court', look, collider });
       return;
     }
   }

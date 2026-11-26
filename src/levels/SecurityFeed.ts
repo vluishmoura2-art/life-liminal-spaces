@@ -15,6 +15,7 @@ export const CAM_LABELS: Record<LevelId, string> = {
   '!': 'CAM !! — LEVEL ! / ALA 13',
   37: 'CAM 37 — LEVEL 37 / SALÃO DE PILARES',
   94: 'CAM 94 — LEVEL 94 / RUA DAS MAQUETES',
+  188: 'CAM 188 — LEVEL 188 / PÁTIO INTERNO',
 };
 
 /** Câmera de segurança ao vivo do menu principal. */

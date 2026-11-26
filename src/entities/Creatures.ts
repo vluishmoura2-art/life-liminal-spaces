@@ -9,7 +9,7 @@ const scratchHead = new THREE.Vector3();
 const DOWN_OFFSET = new THREE.Vector3(0, -0.15, 0);
 
 /** Ciclo de caminhada humano. `stiff` deixa os movimentos travados/antinaturais. */
-function walkPose(rig: HumanoidRig, phase: number, amount: number, stiff = 0): void {
+export function walkPose(rig: HumanoidRig, phase: number, amount: number, stiff = 0): void {
   const s = Math.sin(phase);
   const q = (v: number) => (stiff > 0 ? Math.round(v * 4) / 4 : v); // poses "em degraus"
   rig.legL.upper.rotation.x = q(s * 0.45 * amount);
@@ -23,7 +23,7 @@ function walkPose(rig: HumanoidRig, phase: number, amount: number, stiff = 0): v
   rig.hips.position.y = rig.hips.userData.baseY + Math.abs(Math.cos(phase)) * 0.025 * amount;
 }
 
-function initRig(rig: HumanoidRig): void {
+export function initRig(rig: HumanoidRig): void {
   rig.hips.userData.baseY = rig.hips.position.y;
 }
 

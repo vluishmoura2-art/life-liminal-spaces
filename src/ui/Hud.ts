@@ -7,6 +7,10 @@ export interface LevelCard {
 }
 
 export const LEVEL_CARDS: Record<LevelId, LevelCard> = {
+  188: {
+    title: 'LEVEL 188 - THE COURTYARD OF WINDOWS',
+    lines: ['DIFICULDADE DE SOBREVIVÊNCIA: CLASSE 4', '(Inseguro / Não-Seguro / Alta Contagem de Entidades)'],
+  },
   94: {
     title: 'LEVEL 94 - MOTION',
     lines: ['DIFICULDADE DE SOBREVIVÊNCIA: CLASSE 4', '(Classe 1 durante o dia / Inseguro à noite — Alta Contagem de Entidades)'],

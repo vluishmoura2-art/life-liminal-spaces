@@ -20,6 +20,8 @@ import { ExploreMode } from '@/levels/explore/ExploreMode';
 import { RunMode } from '@/levels/RunMode';
 import { PoolMode } from '@/levels/PoolMode';
 import { MotionMode } from '@/levels/MotionMode';
+import { CourtyardMode } from '@/levels/CourtyardMode';
+import { COURT_LEVEL_MATERIALS } from '@/court/courtMaterials';
 import { MOTION_LEVEL_MATERIALS } from '@/motion/motionMaterials';
 import { POOL_LEVEL_MATERIALS, POOL_UNIFORMS } from '@/pool/poolMaterials';
 import { WATCHER_WARMUP_MATERIAL } from '@/pool/Watcher';
@@ -49,6 +51,7 @@ export class Game implements ModeHost {
   private readonly runMode: RunMode;
   private readonly poolMode: PoolMode;
   private readonly motionMode: MotionMode;
+  private readonly courtMode: CourtyardMode;
   private readonly feed = new SecurityFeed();
   private readonly menu = new Menu();
   private readonly dust = new Dust();
@@ -68,6 +71,7 @@ export class Game implements ModeHost {
     this.runMode = new RunMode(s, this);
     this.poolMode = new PoolMode(s, this);
     this.motionMode = new MotionMode(s, this);
+    this.courtMode = new CourtyardMode(s, this);
     this.scaler = new ResolutionScaler(renderer, (pixelRatio) => s.post.setSize(window.innerWidth, window.innerHeight, pixelRatio));
   }
 
@@ -137,6 +141,7 @@ export class Game implements ModeHost {
   enterLevelExclamation(): void {
     this.explore.suspend();
     this.explore.invalidate();
+    this.courtMode.exit();
     this.runMode.startFromPortal();
   }
 
@@ -158,6 +163,7 @@ export class Game implements ModeHost {
     this.explore.invalidate();
     this.runMode.exit();
     this.motionMode.exit();
+    this.courtMode.exit();
     this.poolMode.startFromPortal(from);
   }
 
@@ -166,7 +172,29 @@ export class Game implements ModeHost {
     this.explore.invalidate();
     this.runMode.exit();
     this.poolMode.exit();
+    this.courtMode.exit();
     this.motionMode.startFromPortal(from);
+  }
+
+  /** Parede sem papel (L0), elevador de carga (L1), porta de manutenção (L2), casa de brinquedo (94), vidro fosco (37) ou a porta iluminada no fim do Level !. */
+  enterLevel188(from: 0 | 1 | 2 | '!' | 37 | 94): void {
+    this.explore.suspend();
+    this.explore.invalidate();
+    this.runMode.exit();
+    this.poolMode.exit();
+    this.motionMode.exit();
+    this.courtMode.startFromPortal(from);
+  }
+
+  /** Escada de emergência do Level 188: de volta ao mundo em chunks. */
+  leaveCourtyard(to: 1 | 2): void {
+    const { post, audio, player } = this.s;
+    post.vhs.burst(1);
+    post.vhs.glitch(1);
+    audio.staticBurst(0.6, 1.4);
+    this.courtMode.exit();
+    player.teleport(player.position.x, player.position.z, 0.05);
+    this.explore.arrive(to);
   }
 
   /** Porão da casa escura: de volta ao mundo em chunks. */
@@ -207,7 +235,7 @@ export class Game implements ModeHost {
 
     this.explore.startPlay(worldLevel, true);
     // Todas as variantes de shader agora, no carregamento — nada de travadas na primeira vez em jogo
-    warmUpShaders(this.renderer, scene, this.s.camera, world.materials, [...world.warmupMaterials(), ...RUN_LEVEL_MATERIALS, ...POOL_LEVEL_MATERIALS, WATCHER_WARMUP_MATERIAL, ...MOTION_LEVEL_MATERIALS], this.s.flashlight.light, [...this.runMode.warmupObjects, this.motionMode.warmupObject]);
+    warmUpShaders(this.renderer, scene, this.s.camera, world.materials, [...world.warmupMaterials(), ...RUN_LEVEL_MATERIALS, ...POOL_LEVEL_MATERIALS, WATCHER_WARMUP_MATERIAL, ...MOTION_LEVEL_MATERIALS, ...COURT_LEVEL_MATERIALS], this.s.flashlight.light, [...this.runMode.warmupObjects, this.motionMode.warmupObject]);
     this.bindInput();
     this.bindMenu();
     if (!this.options.skipIntro) this.showFeed(this.options.startLevel);
@@ -216,13 +244,13 @@ export class Game implements ModeHost {
     this.renderer.setAnimationLoop((t) => this.frame(t));
     if (import.meta.env.DEV) (window as unknown as { __game: Game }).__game = this;
 
-    if (this.options.startLevel === '!' || this.options.startLevel === 37 || this.options.startLevel === 94) this.startLevel(this.options.startLevel, false, false);
+    if (this.options.startLevel === '!' || this.options.startLevel === 37 || this.options.startLevel === 94 || this.options.startLevel === 188) this.startLevel(this.options.startLevel, false, false);
     if (this.options.skipIntro) void this.begin(false);
     else hud.showBoot(true);
   }
 
   private get mode(): LevelMode {
-    return this.runMode.active ? this.runMode : this.poolMode.active ? this.poolMode : this.motionMode.active ? this.motionMode : this.explore;
+    return this.runMode.active ? this.runMode : this.poolMode.active ? this.poolMode : this.motionMode.active ? this.motionMode : this.courtMode.active ? this.courtMode : this.explore;
   }
 
   // ------------------------------------------------------------------ menu e câmera de segurança
@@ -262,6 +290,7 @@ export class Game implements ModeHost {
   /** Gera o nível (se preciso) e aponta a câmera de segurança para um corredor longo. */
   private showFeed(level: LevelId): void {
     const { world, physics, player, lights, audio } = this.s;
+    if (level !== 188) this.courtMode.exit();
     if (level === '!') {
       this.poolMode.exit();
       this.motionMode.exit();
@@ -271,6 +300,13 @@ export class Game implements ModeHost {
       return;
     }
     this.runMode.exit();
+    if (level === 188) {
+      this.poolMode.exit();
+      this.motionMode.exit();
+      if (this.courtMode.enter('menu')) this.explore.invalidate();
+      this.feed.aim(188, this.courtMode.feedSpot());
+      return;
+    }
     if (level === 37) {
       this.motionMode.exit();
       if (this.poolMode.enter('menu')) this.explore.invalidate();
@@ -299,6 +335,7 @@ export class Game implements ModeHost {
       this.feedSwitch = null;
     }
     this.s.clock.tape = 0;
+    if (level !== 188) this.courtMode.exit();
     if (level === '!') {
       this.explore.suspend();
       this.poolMode.exit();
@@ -319,6 +356,14 @@ export class Game implements ModeHost {
       if (this.motionMode.active) this.motionMode.exit();
       this.explore.invalidate();
       this.motionMode.startPlay('menu');
+    } else if (level === 188) {
+      this.explore.suspend();
+      this.runMode.exit();
+      this.poolMode.exit();
+      this.motionMode.exit();
+      if (this.courtMode.active) this.courtMode.exit();
+      this.explore.invalidate();
+      this.courtMode.startPlay('menu');
     } else {
       this.runMode.exit();
       this.poolMode.exit();
@@ -430,6 +475,7 @@ export class Game implements ModeHost {
     if (code === 'KeyP' && !this.poolMode.active && !this.motionMode.active) this.enterLevel37(this.mode.isRun ? '!' : this.explore.currentLevel);
     if (code === 'KeyM' && !this.motionMode.active) this.enterLevel94(this.mode.isRun ? '!' : this.poolMode.active ? 37 : this.explore.currentLevel);
     if (code === 'KeyT' && !this.mode.isRun) this.explore.progression.skipTimer();
+    if (code === 'KeyY' && !this.courtMode.active) this.enterLevel188(this.mode.isRun ? '!' : this.poolMode.active ? 37 : this.motionMode.active ? 94 : this.explore.currentLevel);
   }
 
   // ------------------------------------------------------------------ loop

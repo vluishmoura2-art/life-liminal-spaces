@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import type { LevelMode } from './LevelMode';
 import type { ModeHost, Services } from '@/core/Services';
 import { LEVEL_CARDS } from '@/ui/Hud';
-import { EXIT_DOOR_FROM_END, RUN_LENGTH, RUN_WIDTH, RunLevel, type PickupKind } from '@/run/RunLevel';
+import { EXIT_DOOR_FROM_END, LIT_DOOR_FROM_END, RUN_LENGTH, RUN_WIDTH, RunLevel, type PickupKind } from '@/run/RunLevel';
 import { Horde } from '@/run/Horde';
 import type { LoopHandle } from '@/audio/AudioEngine';
 
@@ -197,6 +197,9 @@ export class RunMode implements LevelMode {
     // ...ou, na parede esquerda logo antes, a porta verde "EXIT" se abre para uma colina ensolarada do Level 94
     const doorZ = -RUN_LENGTH + EXIT_DOOR_FROM_END;
     if (player.position.x < -RUN_WIDTH / 2 + 0.75 && Math.abs(player.position.z - doorZ) < 0.7 && this.host.state === 'play') this.host.enterLevel94('!');
+    // ...ou a porta de saída iluminada na parede direita: em vez de segurança, o pátio silencioso do Level 188
+    const litZ = -RUN_LENGTH + LIT_DOOR_FROM_END;
+    if (player.position.x > RUN_WIDTH / 2 - 0.75 && Math.abs(player.position.z - litZ) < 0.7 && this.host.state === 'play') this.host.enterLevel188('!');
   }
 
   onKey(): boolean {

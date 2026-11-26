@@ -17,6 +17,7 @@ const HYDROLITIS_PER_S = 1.4;
 const HYDROLITIS_STAMINA_PER_S = 0.06;
 const REACH_M = 2.4;
 const PROMPT_DOOR = '[E] ABRIR A PORTA BRANCA';
+const PROMPT_GLASS = '[E] ABRIR A PORTA DE VIDRO FOSCO';
 const PROMPT_TUNNEL_DIST = 4.5;
 
 const noop = (): void => {};
@@ -39,6 +40,7 @@ export class PoolMode implements LevelMode {
   private hydrolitisWarned = false;
   private murk = 0;
   private aimDoor = false;
+  private aimGlass = false;
   private leaving = false;
   private readonly eye = new THREE.Vector3();
   private readonly look = new THREE.Vector3();
@@ -192,6 +194,12 @@ export class PoolMode implements LevelMode {
         this.s.post.vhs.burst(0.6);
         // a porta seca leva ao interior de uma das casas do Level 94
         this.host.enterLevel94(37);
+      } else if (this.aimGlass && !this.leaving) {
+        this.leaving = true;
+        this.s.audio.pickup();
+        this.s.post.vhs.burst(0.6);
+        // a porta de vidro fosco desemboca no piso úmido do pátio do Level 188
+        this.host.enterLevel188(37);
       }
       return true;
     }
@@ -295,7 +303,8 @@ export class PoolMode implements LevelMode {
     camera.getWorldDirection(this.look);
     const hit = physics.castRay(this.eye, this.look, REACH_M);
     this.aimDoor = !!hit && level.doorColliders.has(hit.collider.handle);
-    let prompt: string | null = this.aimDoor ? PROMPT_DOOR : null;
+    this.aimGlass = !!hit && level.glassDoorColliders.has(hit.collider.handle);
+    let prompt: string | null = this.aimDoor ? PROMPT_DOOR : this.aimGlass ? PROMPT_GLASS : null;
     if (!prompt && player.underwater) {
       for (const e of level.exits()) {
         if (e.center.distanceTo(this.eye) < PROMPT_TUNNEL_DIST) {
